@@ -192,7 +192,7 @@ Every image pushed to Docker Hub receives two tags:
 
 ```bash
 # Clone the repository
-git clone https://github.com/RudraliS/docker-flask-cicd-pipeline.git
+git clone https://github.com/Gaurav-Khaladkar/docker-flask-cicd-pipeline.git
 cd docker-flask-cicd-pipeline
 
 # Create and activate virtual environment
@@ -269,7 +269,7 @@ To enable automated publishing from your repository to your Docker Hub account:
 5. Copy the generated token string.
 
 ### 2. Add Secrets to GitHub Repository
-1. Navigate to your repository: [github.com/RudraliS/docker-flask-cicd-pipeline](https://github.com/RudraliS/docker-flask-cicd-pipeline).
+1. Navigate to your repository: [github.com/Gaurav-Khaladkar/docker-flask-cicd-pipeline](https://github.com/Gaurav-Khaladkar/docker-flask-cicd-pipeline).
 2. Go to **Settings** > **Secrets and variables** > **Actions**.
 3. Click **New repository secret** and define:
    - Name: `DOCKERHUB_USERNAME` | Value: Your Docker Hub username.
@@ -336,5 +336,6 @@ docker run -d \
 
 ## License
 
-This project is licensed under the terms of the [MIT License](LICENSE). Copyright &copy; 2026 Rudrali Solapure.
+This project is licensed under the terms of the [MIT License](LICENSE). Copyright &copy; 2026 Gaurav Khaladkar.
+
 
