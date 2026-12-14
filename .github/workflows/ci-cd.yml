@@ -42,34 +42,61 @@ jobs:
 
       - name: Run Unit Tests with Pytest
         run: |
-          pytest -v tests/
+          python -m pytest -v tests/
 
   # ============================================================================
-  # 2. Continuous Delivery (Build & Publish Docker Image)
+  # 2. Continuous Delivery (Build, Smoke Test & Optional Docker Hub Publish)
   # ============================================================================
   build-and-publish:
-    name: Build & Publish Docker Image
+    name: Build & Verify Docker Image
     needs: test
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up QEMU (for multi-platform support)
-        uses: docker/setup-qemu-action@v3
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Build local Docker image for verification
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ${{ env.IMAGE_NAME }}:ci-test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run Basic Health Check on Built Image
+        run: |
+          IMAGE_TAG="${{ env.IMAGE_NAME }}:ci-test"
+          echo "Verifying image functionality: ${IMAGE_TAG}"
+          docker run -d --name test-container -p 5000:5000 ${IMAGE_TAG}
+          sleep 4
+          curl --fail http://localhost:5000/health || exit 1
+          docker stop test-container
+          docker rm test-container
+          echo "Health check succeeded!"
+
+      - name: Set up QEMU (for multi-platform publish)
+        if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
+        uses: docker/setup-qemu-action@v3
+
       - name: Log in to Docker Hub
+        if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Extract Docker metadata (Tags & Labels)
+        if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
         id: meta
         uses: docker/metadata-action@v5
         with:
@@ -79,6 +106,7 @@ jobs:
             type=sha,prefix=sha-,format=short
 
       - name: Build and Push Docker image
+        if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
         uses: docker/build-push-action@v5
         with:
           context: .
@@ -87,13 +115,3 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Run Basic Health Check on Built Image
-        run: |
-          IMAGE_TAG="${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest"
-          echo "Verifying image functionality: ${IMAGE_TAG}"
-          docker run -d --name test-container -p 5000:5000 ${IMAGE_TAG}
-          sleep 4
-          curl --fail http://localhost:5000/health || exit 1
-          docker stop test-container
-          echo "Health check succeeded!"
